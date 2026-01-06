@@ -1,0 +1,49 @@
+name: Deploy
+run-name: Deploy to ${{ inputs.environment || 'dev' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to deploy to"
+        required: true
+        type: choice
+        default: "dev"
+        options:
+          - dev
+          - staging
+          - prod
+
+jobs:
+  deployment-emulation:
+    name: Deployment Emulation
+    runs-on: ubuntu-24.04
+    outputs:
+      COMMIT_SHA: ${{ steps.get_sha.outputs.COMMIT_SHA }}
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Get latest SHA on the branch
+        id: get_sha
+        run: |
+          echo "COMMIT_SHA=${{ github.event.pull_request.head.sha || github.sha }}" >> $GITHUB_OUTPUT
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.get_sha.outputs.COMMIT_SHA }}
+    
+      - name: Sleep for demonstration
+        run: sleep 10
+
+      - name: Create deployment artifact
+        run: python .github/scripts/create_artifact.py
+        env:
+          COMMIT_SHA: ${{ steps.get_sha.outputs.COMMIT_SHA }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-artifact
+          path: artifact.json
+          retention-days: 1
